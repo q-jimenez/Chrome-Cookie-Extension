@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<title>Cookie I/O Extension</title>
+		<style>
+			body{
+				font:14px Arial;
+				width:330px;
+				padding:14px
+			}
+			
+			button{
+				width:100%;
+				padding:9px;
+				margin:6px 0;
+			}
+			
+			input{
+				margin:8px 0;
+			}
+			
+			.note{
+				font-size:12px;
+				color:#555;
+				line-height:1.4;
+			}
+			
+			#status{
+				white-space:pre-wrap;
+				margin-top:12px;
+			}
+		</style>
+	</head>
+	<body>
+		<h3>Cookie I/O Extension</h3>
+		<p class="note">Exports cookies for select sites and imports cookies into Chrome.</p>
+		
+		<hr>
+		
+		<h4>Select sites to export</h4>
+		<div id="site-checkboxes"></div>
+		<br>
+		<button id="export">Export Cookies</button>
+		<div id="export-status" role="status"></div>
+		
+		<hr>
+		
+		<h4>Import into Chrome</h4>
+		<input id="file" type="file" accept=".json,application/json">
+		<button id="import" disabled>Import Cookies</button>
+		<br>
+		<div id="import-status" role="status"></div>
+		
+		<script src="popup.js"></script>
+	</body>
+</html>
