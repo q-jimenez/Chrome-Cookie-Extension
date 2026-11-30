@@ -1,25 +1,29 @@
+const siteContainer = document.getElementById("site-checkboxes");
 const exportStatus = document.getElementById("export-status");
 const importStatus = document.getElementById("import-status");
 const fileInput = document.getElementById("file");
+const nameContainer = document.getElementById("name-checkboxes");
 const importButton = document.getElementById("import");
 
 const auth_sites = {
-	"https://www.reddit.com/": "Reddit",
-	"https://www.epicgames.com/": "Epic Games",
-	"https://www.amazon.com/": "Amazon",
+	"https://reddit.com/": "Reddit",
+	"https://epicgames.com/": "Epic Games",
+	"https://amazon.com/": "Amazon",
 	"https://my.ucf.edu/": "MyUCF",
 	"https://github.com/": "GitHub"
 };
 
-const siteContainer = document.getElementById("site-checkboxes");
+const optional_cookies = {
+	"__cf_bm": "Cloudflare Bot-Management Cookie"
+};
 
-for (const site of Object.keys(auth_sites)) {
+for(const site of Object.keys(auth_sites)) {
 	const label = document.createElement("label");
 	const checkbox = document.createElement("input");
 	
 	checkbox.type = "checkbox";
-	checkbox.value = site;
 	checkbox.className = "site-checkbox";
+	checkbox.value = site;
 	
 	label.appendChild(checkbox);
 	label.appendChild(document.createTextNode(" " + auth_sites[site]));
@@ -30,47 +34,35 @@ for (const site of Object.keys(auth_sites)) {
 
 // Open extension
 document.getElementById("open-extension").addEventListener("click", async () => {
-	console.log("clicked")
 	chrome.runtime.sendMessage({action: "open-extension"});
 });
 
 // Export selected sites only.
 document.getElementById("export").addEventListener("click", async () => {
-	const selectedSites = [
-		...document.querySelectorAll(".site-checkbox:checked")
-	].map(cb => cb.value);
+	const selectedSites = Array.from(
+		siteContainer.querySelectorAll(".site-checkbox:checked"),
+		(cb => cb.value)
+	);
 	
-	if (selectedSites.length === 0) {
+	if(selectedSites.length === 0) {
 		exportStatus.textContent = "Please select at least one site.";
 		return;
 	}
 	
 	exportStatus.textContent = "Reading cookies…";
 	try {
-		for (const site of selectedSites) {
-			const cookies = await chrome.cookies.getAll({url: site});
-			const records = cookies.map(cookie => {
-				const item = {
-					name: cookie.name,
-					domain: cookie.domain,
-					path: cookie.path,
-					secure: cookie.secure,
-					httpOnly: cookie.httpOnly,
-					sameSite: cookie.sameSite,
-					session: cookie.session,
-					expirationDate: cookie.expirationDate ?? null,
-					hostOnly: cookie.hostOnly,
-					value: cookie.value
-				}
-				return item;
+		for(const site of selectedSites) {
+			const cookies = await chrome.cookies.getAll({
+				domain: new URL(site).hostname,
+				partitionKey: {}
 			});
 			const output = {
 				format: "mfa-project-cookie-export",
 				version: 1,
 				exportedAt: new Date().toISOString(),
 				source: site,
-				cookieCount: records.length,
-				cookies: records
+				cookieCount: cookies.length,
+				cookies: cookies
 			};
 			const blob = new Blob([JSON.stringify(output, null, 2)], {type: "application/json"});
 			const url = URL.createObjectURL(blob);
@@ -79,7 +71,7 @@ document.getElementById("export").addEventListener("click", async () => {
 				filename: auth_sites[site].toLowerCase().replaceAll(/\s+/g, "-") + "-cookies.json",
 				saveAs: true
 			});
-			exportStatus.textContent = `Exported ${records.length} records.`;
+			exportStatus.textContent = `Exported ${cookies.length} records.`;
 			setTimeout(() => URL.revokeObjectURL(url), 30000);
 		}
 	}
@@ -88,48 +80,118 @@ document.getElementById("export").addEventListener("click", async () => {
 	}
 });
 
-// Enable file importing
-fileInput.addEventListener("change",() => {importButton.disabled =! fileInput.files.length;});
-
-// Import selected file
-importButton.addEventListener("click", async() => {
+// Validate import file
+let records, num_records, num_optional, target;
+fileInput.addEventListener("change", async () => {
+	function clearRecords() {
+		records = undefined;
+		num_records = 0;
+		num_optional = Object.fromEntries(
+			Object.keys(optional_cookies).map(key => [key, 0])
+		);
+		target = undefined;
+		nameContainer.replaceChildren();
+		nameContainer.disabled = true;
+		importButton.disabled = true;
+	}
+	clearRecords();
 	importStatus.textContent = "Validating import file…";
 	try {
+		if (!fileInput?.files?.length) {
+			importStatus.textContent = "";
+			return;
+		}
 		const parsed = JSON.parse(await fileInput.files[0].text());
-		if (!parsed?.source || !URL.canParse(parsed.source)) {
+		if(!parsed?.source || !URL.canParse(parsed.source)) {
 			throw new Error("Input JSON must contain a valid 'source' URL.");
 		}
-		const target = new URL(parsed.source);
-		const records = Array.isArray(parsed) ? parsed : parsed.cookies;
+		target = new URL(parsed.source);
+		records = Array.isArray(parsed) ? parsed : parsed.cookies;
 		if(!Array.isArray(records)) {
 			throw new Error("Input JSON must contain a 'cookies' array.");
 		}
-		
+		num_records = records.length;
+		for(const name of Object.keys(optional_cookies)) {
+			for(const cookie of records) {
+				if(cookie && typeof cookie.name === "string" && cookie.name === name) {
+					num_optional[name]++;
+					if (num_optional[name] > 1) {
+						continue;
+					}
+					const label = document.createElement("label");
+					const checkbox = document.createElement("input");
+					
+					checkbox.type = "checkbox";
+					checkbox.className = "name-checkbox";
+					checkbox.value = name;
+					
+					label.title = optional_cookies[name];
+					label.appendChild(checkbox);
+					label.appendChild(document.createTextNode(" " + name));
+					
+					nameContainer.appendChild(label);
+					nameContainer.appendChild(document.createElement("br"));
+					nameContainer.disabled = false;
+				}
+			}
+		}
+		importButton.disabled = false;
+		importStatus.textContent = `Found ${records.length} records.`;
+	}
+	catch(e) {
+		clearRecords();
+		importStatus.textContent = "Cannot Import: " + e.message;
+	}
+});
+
+nameContainer.addEventListener("change", (e) => {
+	if(!e.target.matches(".name-checkbox")) {
+		return;
+	}
+	num_records += e.target.checked ? -num_optional[e.target.value] : num_optional[e.target.value];
+	importStatus.textContent = `Found ${num_records} records.`;
+});
+
+// Import selected file
+importButton.addEventListener("click", async () => {
+	importStatus.textContent = "Importing Cookies…";
+	const excludedCookies = Array.from(
+		nameContainer.querySelectorAll(".name-checkbox:checked"),
+		(cb => cb.value)
+	);
+	try {
 		let imported = 0, skipped = 0;
 		const errors = [];
 		for(const cookie of records) {
-			if(!cookie || typeof cookie.name !== "string" || typeof cookie.value !== "string" || !cookie.name) {
+			if(!cookie || typeof cookie.name !== "string" || typeof cookie.value !== "string" || !cookie.name || excludedCookies.includes(cookie.name)) {
 				skipped++;
 				continue;
 			}
+			const domain = (cookie.domain || target.hostname).replace(/^\./, "");
+			const protocol = Boolean(cookie.secure) ? "https:" : "http:";
+			const path = cookie.path || "/";
 			const details = {
-				url: `${target.origin}${cookie.path || "/"}`,
+				url: `${protocol}//${domain}${path}`,
 				name: cookie.name,
 				value: cookie.value,
-				path: cookie.path || "/",
+				path: path,
 				secure: Boolean(cookie.secure),
-				httpOnly: Boolean(cookie.httpOnly),
-				sameSite: cookie.sameSite
+				httpOnly: Boolean(cookie.httpOnly)
 			};
-			if(cookie.expirationDate && Number(cookie.expirationDate) > 0) {
+			if(cookie.hostOnly === false && cookie.domain && !cookie.name.startsWith("__Host-")) {
+				details.domain = cookie.domain;
+			}
+			if(["strict", "lax", "no_restriction"].includes(cookie.sameSite)) {
+				details.sameSite = cookie.sameSite;
+			}
+			if(!cookie.session && cookie.expirationDate && Number(cookie.expirationDate) > 0) {
 				details.expirationDate = Number(cookie.expirationDate);
 			}
-			if(details.secure && target.protocol !== "https:") {
-				skipped++;
-				continue;
+			if(cookie.partitionKey && typeof cookie.partitionKey === "object") {
+				details.partitionKey = cookie.partitionKey;
 			}
 			try {
-				const result = await chrome.cookies.set(details);
+				await chrome.cookies.set(details);
 				imported++;
 			}
 			catch(e) {
@@ -138,7 +200,7 @@ importButton.addEventListener("click", async() => {
 			}
 		}
 		importStatus.textContent = `Found ${records.length} records.\nImported ${imported} records.\nSkipped ${skipped} records.` + (errors.length ? "\nErrors:\n\t" + errors.join("\n\t") : "");
-		chrome.tabs.create({ url: target.toString() });
+		chrome.tabs.create({url: target.origin});
 	} catch(e) {
 		importStatus.textContent = "Import failed: " + e.message;
 	}
