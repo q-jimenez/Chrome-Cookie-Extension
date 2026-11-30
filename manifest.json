@@ -9,9 +9,9 @@
 		"tabs"
 	],
 	"host_permissions": [
-		"https://www.reddit.com/*",
-		"https://www.epicgames.com/*",
-		"https://www.amazon.com/*",
+		"https://*.reddit.com/*",
+		"https://*.epicgames.com/*",
+		"https://*.amazon.com/*",
 		"https://my.ucf.edu/*",
 		"https://github.com/*"
 	],
