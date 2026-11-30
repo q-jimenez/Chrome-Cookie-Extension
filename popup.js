@@ -119,30 +119,27 @@ importButton.addEventListener("click", async() => {
 				path: cookie.path || "/",
 				secure: Boolean(cookie.secure),
 				httpOnly: Boolean(cookie.httpOnly),
-				sameSite:["strict", "lax", "no_restriction"].includes(cookie.sameSite) ? cookie.sameSite: "lax"
+				sameSite: cookie.sameSite
 			};
 			if(cookie.expirationDate && Number(cookie.expirationDate) > 0) {
 				details.expirationDate = Number(cookie.expirationDate);
 			}
 			if(details.secure && target.protocol !== "https:") {
-				skipped++; continue;
+				skipped++;
+				continue;
 			}
 			try {
 				const result = await chrome.cookies.set(details);
-				if(result) {
-					imported++;
-				}
-				else {
-					errors.push(`${cookie.name}: browser rejected cookie`);
-				}
+				imported++;
 			}
 			catch(e) {
 				errors.push(`${cookie.name}: ${e.message}`);
+				skipped++;
 			}
 		}
-		importStatus.textContent = `Import complete.\\nImported: ${imported}\\nSkipped: ${skipped}` + (errors.length ? "\\nErrors:\\n" + errors.join("\\n") : "");
+		importStatus.textContent = `Found ${records.length} records.\nImported ${imported} records.\nSkipped ${skipped} records.` + (errors.length ? "\nErrors:\n\t" + errors.join("\n\t") : "");
 		chrome.tabs.create({ url: target.toString() });
 	} catch(e) {
-		importStatus.textContent="Import failed: "+e.message;
+		importStatus.textContent = "Import failed: " + e.message;
 	}
 });
