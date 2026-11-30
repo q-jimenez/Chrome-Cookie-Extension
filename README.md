@@ -19,3 +19,4 @@ Imports cookies, including sensitive session tokens, into Chrome.
 ## Use
 - Select at least one site, then click **Export Cookies** to save cookies to a JSON file.
 - To import cookies, first choose a JSON file, then select **Import Cookies**.
+  - ***(Optional)** Mark checkboxes below the chosen file to exclude any corresponding cookies.*

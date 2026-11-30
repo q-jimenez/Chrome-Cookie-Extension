@@ -14,7 +14,7 @@ const auth_sites = {
 };
 
 const optional_cookies = {
-	"__cf_bm": "Cloudflare Bot-Management Cookie"
+	"__cf_bm": "Cloudflare bot-management cookies"
 };
 
 for(const site of Object.keys(auth_sites)) {
