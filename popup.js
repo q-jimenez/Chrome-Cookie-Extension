@@ -76,7 +76,7 @@ document.getElementById("export").addEventListener("click", async () => {
 			const url = URL.createObjectURL(blob);
 			await chrome.downloads.download({
 				url,
-				filename: auth_sites[site].toLowerCase() + "-cookies.json",
+				filename: auth_sites[site].toLowerCase().replaceAll(/\s+/g, "-") + "-cookies.json",
 				saveAs: true
 			});
 			exportStatus.textContent = `Exported ${records.length} records.`;

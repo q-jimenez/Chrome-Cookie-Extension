@@ -1,7 +1,7 @@
 {
 	"manifest_version": 3,
 	"name": "Cookie I/O Extension",
-	"version": "2.1.2",
+	"version": "2.1.3",
 	"description": "Exports cookies for select sites and imports cookies into Chrome.",
 	"permissions": [
 		"cookies",
