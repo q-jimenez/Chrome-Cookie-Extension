@@ -15,6 +15,9 @@
 		"https://my.ucf.edu/*",
 		"https://github.com/*"
 	],
+	"background": {
+		"service_worker": "background.js"
+	},
 	"action": {
 		"default_popup": "popup.html",
 		"default_title": "Cookie I/O Extension"

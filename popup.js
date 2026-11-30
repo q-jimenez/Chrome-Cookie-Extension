@@ -28,6 +28,12 @@ for (const site of Object.keys(auth_sites)) {
 	siteContainer.appendChild(document.createElement("br"));
 }
 
+// Open extension
+document.getElementById("open-extension").addEventListener("click", async () => {
+	console.log("clicked")
+	chrome.runtime.sendMessage({action: "open-extension"});
+});
+
 // Export selected sites only.
 document.getElementById("export").addEventListener("click", async () => {
 	const selectedSites = [
@@ -82,8 +88,10 @@ document.getElementById("export").addEventListener("click", async () => {
 	}
 });
 
+// Enable file importing
 fileInput.addEventListener("change",() => {importButton.disabled =! fileInput.files.length;});
 
+// Import selected file
 importButton.addEventListener("click", async() => {
 	importStatus.textContent = "Validating import file…";
 	try {
@@ -133,7 +141,7 @@ importButton.addEventListener("click", async() => {
 			}
 		}
 		importStatus.textContent = `Import complete.\\nImported: ${imported}\\nSkipped: ${skipped}` + (errors.length ? "\\nErrors:\\n" + errors.join("\\n") : "");
-		chrome.tabs.create({url: target.toString()});
+		chrome.tabs.create({ url: target.toString() });
 	} catch(e) {
 		importStatus.textContent="Import failed: "+e.message;
 	}
